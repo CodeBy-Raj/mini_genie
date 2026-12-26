@@ -45,6 +45,45 @@ export const EvalTokenRequestSchema = z.object({
   budget: z.number().positive(),
 });
 
+export const SignupRequestSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6),
+  name: z.string().min(1),
+  city: z.string().min(1),
+  address: z.string().min(1),
+  diet: DietSchema.default("veg"),
+  allergens: z.array(AllergenSchema).default([]),
+  budget: z.number().int().positive().default(500),
+});
+
+export const LoginRequestSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+});
+
+export const UpdateProfileRequestSchema = z.object({
+  name: z.string().min(1).optional(),
+  city: z.string().min(1).optional(),
+  address: z.string().min(1).optional(),
+  diet: DietSchema.optional(),
+  allergens: z.array(AllergenSchema).optional(),
+  budget: z.number().int().positive().optional(),
+});
+
+export const AddCartItemRequestSchema = z.object({
+  dishId: z.string().min(1),
+  quantity: z.number().int().positive().default(1),
+});
+
+export const UpdateCartItemRequestSchema = z.object({
+  quantity: z.number().int().positive(),
+});
+
+export const PlaceOrderRequestSchema = z.object({
+  confirmationId: z.string().min(1),
+  highValueConfirmed: z.boolean().optional(),
+});
+
 // Placeholder MCP tool input shapes (no handlers implemented yet)
 export const SearchRestaurantsInputSchema = z.object({
   city: z.string().min(1).optional(),
