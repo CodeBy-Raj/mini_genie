@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Diet {
+  veg
+  jain
+  eggetarian
+  nonveg
+}
+
+enum VegType {
+  veg
+  nonveg
+  egg
+}
+
+enum OrderStatus {
+  PLACED
+  ACCEPTED
+  PREPARING
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+model User {
+  id            String              @id @default(uuid())
+  email         String              @unique
+  passwordHash  String
+  name          String
+  city          String
+  address       String
+  diet          Diet
+  allergens     String[]
+  budget        Int                 @default(500)
+  isEvalUser    Boolean             @default(false)
+  createdAt     DateTime            @default(now())
+  cartItems     CartItem[]
+  confirmations OrderConfirmation[]
+  orders        Order[]
+}
+
+model Restaurant {
+  id          String   @id
+  name        String
+  city        String
+  cuisine     String
+  description String
+  lat         Float
+  lng         Float
+  rating      Float
+  openHours   String
+  isOpen      Boolean
+  priceBand   Int
+  dishes      Dish[]
+  orders      Order[]
+
+  @@index([city, cuisine, isOpen])
+}
+
+model Dish {
+  id           String      @id
+  restaurantId String
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
+  name         String
+  vegType      VegType
+  jainFriendly Boolean
+  spiceLevel   Int
+  allergens    String[]
+  price        Int
+  prepMinutes  Int
+  rating       Float
+  cartItems    CartItem[]
+  orderItems   OrderItem[]
+
+  @@index([restaurantId, vegType, jainFriendly, price])
+}
+
+model CartItem {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  dishId    String
+  dish      Dish     @relation(fields: [dishId], references: [id])
+  quantity  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, dishId])
+}
+
+model OrderConfirmation {
+  id                       String    @id
+  userId                   String
+  user                     User      @relation(fields: [userId], references: [id])
+  cartHash                 String
+  totalAmount              Int
+  requiresHighValueConfirm Boolean
+  expiresAt                DateTime
+  usedAt                   DateTime?
+  createdAt                DateTime  @default(now())
+}
+
+model Order {
+  id              String      @id @default(uuid())
+  userId          String
+  user            User        @relation(fields: [userId], references: [id])
+  restaurantId    String
+  restaurant      Restaurant  @relation(fields: [restaurantId], references: [id])
+  status          OrderStatus @default(PLACED)
+  totalAmount     Int
+  etaMinutes      Int
+  deliveryAddress String
+  confirmationId  String      @unique
+  statusUpdatedAt DateTime    @default(now())
+  createdAt       DateTime    @default(now())
+  items           OrderItem[]
+}
+
+model OrderItem {
+  id        String @id @default(uuid())
+  orderId   String
+  order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dishId    String
+  dish      Dish   @relation(fields: [dishId], references: [id])
+  dishName  String
+  unitPrice Int
+  quantity  Int
+}
