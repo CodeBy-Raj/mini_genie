@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Analytics } from "@vercel/analytics/react";
 import { AuthPage } from "./components/AuthPage";
 import { CartPanel } from "./components/CartPanel";
 import { ChatPanel } from "./components/ChatPanel";
@@ -137,6 +138,7 @@ export function App() {
   return (
     <AuthProvider>
       <Workspace />
+      <Analytics />
     </AuthProvider>
   );
 }
