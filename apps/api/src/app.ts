@@ -7,6 +7,7 @@ import express, {
 import { ZodError } from "zod";
 import { authRouter, profileRouter } from "./routes/auth.js";
 import { cartRouter } from "./routes/cart.js";
+import { chatRouter } from "./routes/chat.js";
 import { evalRouter } from "./routes/eval.js";
 import { healthRouter } from "./routes/health.js";
 import { mcpRouter } from "./routes/mcp.js";
@@ -31,6 +32,7 @@ export function createApp() {
   app.use("/api/eval", evalRouter);
   app.use("/api/restaurants", restaurantsRouter);
   app.use("/api/cart", cartRouter);
+  app.use("/api/chat", chatRouter);
   app.use("/api/orders", ordersRouter);
   app.use("/mcp", mcpRouter);
 
