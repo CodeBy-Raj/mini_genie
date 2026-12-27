@@ -15,6 +15,7 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@prisma/client": "^6.5.0",
     "@twiggy/shared": "*",
     "bcryptjs": "^2.4.3",
