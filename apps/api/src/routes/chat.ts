@@ -60,14 +60,25 @@ chatRouter.post("/", requireAuth, async (req: Request, res: Response, next) => {
       system: buildGenieSystemPrompt(user),
       messages: parsed.messages,
       tools: bridge.tools,
-      stopWhen: stepCountIs(8),
+      stopWhen: stepCountIs(10),
     });
+
+    let emittedText = false;
+    const collectedToolSummaries: Array<{
+      toolName: string;
+      args: unknown;
+      result: unknown;
+      isError: boolean;
+    }> = [];
 
     for await (const part of result.fullStream) {
       if (res.closed) break;
 
       switch (part.type) {
         case "text-delta":
+          if (part.text.trim().length > 0) {
+            emittedText = true;
+          }
           writeSseEvent(res, "text", { delta: part.text });
           break;
         case "tool-call":
@@ -84,6 +95,13 @@ chatRouter.post("/", requireAuth, async (req: Request, res: Response, next) => {
           const isError = Boolean(output?.isError);
           const toolResult =
             output && "result" in output ? output.result : part.output;
+
+          collectedToolSummaries.push({
+            toolName: part.toolName,
+            args: part.input,
+            result: toolResult,
+            isError,
+          });
 
           writeSseEvent(res, "tool_result", {
             toolCallId: part.toolCallId,
@@ -121,6 +139,25 @@ chatRouter.post("/", requireAuth, async (req: Request, res: Response, next) => {
           writeSseEvent(res, "error", { message: msg });
           break;
         }
+      }
+    }
+
+    if (!emittedText && !res.closed) {
+      const synthesisPrompt = [
+        ...parsed.messages,
+        {
+          role: "user" as const,
+          content: `Tool calls executed (${collectedToolSummaries.length}): ${JSON.stringify(collectedToolSummaries).slice(0, 6000)}. Please provide a clear, concise final response to the user based on these tool results (or explain if no matching option was found and suggest a safe alternative).`,
+        },
+      ];
+      const synthesis = streamText({
+        model: googleProvider(modelId),
+        system: buildGenieSystemPrompt(user),
+        messages: synthesisPrompt,
+      });
+      for await (const delta of synthesis.textStream) {
+        if (res.closed) break;
+        writeSseEvent(res, "text", { delta });
       }
     }
 

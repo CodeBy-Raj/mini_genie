@@ -223,19 +223,18 @@ async function runChatTurn(
   };
 }
 
-async function evaluateIntent(
-  intent: IntentRecord,
+async function mintEvalToken(
   baseUrl: string,
-  dishMap: Map<string, DishRecord>,
-): Promise<EvalItemResult> {
+  profile: IntentProfile,
+): Promise<string> {
   const tokenRes = await fetch(`${baseUrl}/api/eval/token`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      diet: intent.profile.diet,
-      allergens: intent.profile.allergens ?? [],
-      city: intent.profile.city,
-      budget: intent.profile.budget ?? 500,
+      diet: profile.diet,
+      allergens: profile.allergens ?? [],
+      city: profile.city,
+      budget: profile.budget ?? 500,
     }),
   });
 
@@ -243,11 +242,21 @@ async function evaluateIntent(
     throw new Error(`Failed to mint eval token: HTTP ${tokenRes.status}`);
   }
   const { token } = (await tokenRes.json()) as { token: string };
+  return token;
+}
+
+async function evaluateIntent(
+  intent: IntentRecord,
+  baseUrl: string,
+  dishMap: Map<string, DishRecord>,
+): Promise<EvalItemResult> {
+  let token = await mintEvalToken(baseUrl, intent.profile);
 
   const startMs = Date.now();
   let chatResult = await runChatTurn(baseUrl, token, intent.text);
 
   // Retry with exponential backoff on HTTP 429 or Gemini rate-limit SSE errors
+  // Mint a fresh eval user token on retry so partial tool calls never leak across attempts.
   let attempt = 0;
   while (
     attempt < 3 &&
@@ -261,6 +270,7 @@ async function evaluateIntent(
       `  [Intent #${intent.id}] Rate limited, retrying in ${waitMs}ms (attempt ${attempt}/3)...`,
     );
     await sleep(waitMs);
+    token = await mintEvalToken(baseUrl, intent.profile);
     chatResult = await runChatTurn(baseUrl, token, intent.text);
   }
   const latencyMs = Date.now() - startMs;
@@ -286,6 +296,9 @@ async function evaluateIntent(
   const violations: string[] = [];
   if (chatResult.sseError) {
     violations.push(`SSE/API error: ${chatResult.sseError}`);
+  }
+  if (chatResult.responseText.trim().length === 0) {
+    violations.push("EMPTY_RESPONSE");
   }
 
   if (intent.expect.diet_ok) {
@@ -520,8 +533,9 @@ async function main(): Promise<void> {
     const intent = intents[i];
     const res = await evaluateIntent(intent, baseUrl, dishMap);
     results.push(res);
+    const stepCapNote = res.toolCallCount >= 8 ? " [NOTE: hit >=8 tool calls]" : "";
     console.log(
-      `[${i + 1}/${intents.length}] Intent #${res.id}: ${res.passed ? "PASS" : "FAIL"} (${res.toolCallCount} tools, ${res.latencyMs}ms)${res.violations.length > 0 ? ` -> ${res.violations.join(" | ")}` : ""}`,
+      `[${i + 1}/${intents.length}] Intent #${res.id}: ${res.passed ? "PASS" : "FAIL"} (${res.toolCallCount} tools, ${res.latencyMs}ms)${stepCapNote}${res.violations.length > 0 ? ` -> ${res.violations.join(" | ")}` : ""}`,
     );
     if (i < intents.length - 1 && delayMs > 0) {
       await sleep(delayMs);
