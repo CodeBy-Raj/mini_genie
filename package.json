@@ -2,6 +2,9 @@
   "name": "twiggy-genie",
   "version": "0.1.0",
   "private": true,
+  "scripts": {
+    "eval": "tsx evals/run_evals.ts"
+  },
   "workspaces": [
     "apps/*",
     "packages/*"
