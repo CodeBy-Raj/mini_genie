@@ -3,7 +3,7 @@ services:
     name: twiggy-genie-api
     runtime: node
     plan: free
-    buildCommand: npm install && npm run build -w @twiggy/shared && npx prisma generate --schema apps/api/prisma/schema.prisma && npm run build -w @twiggy/api
+    buildCommand: npm install --include=dev && npm run build -w @twiggy/shared && npx prisma generate --schema apps/api/prisma/schema.prisma && npm run build -w @twiggy/api
     startCommand: npm start -w @twiggy/api
     healthCheckPath: /health
     envVars:
