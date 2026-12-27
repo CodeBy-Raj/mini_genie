@@ -81,6 +81,33 @@ twiggy-genie/
 8. **User Isolation:** Every cart, confirmation, and order query MUST filter by `userId` from the verified JWT.
 
 ## 6. Out of Scope (Do NOT Build Yet)
-- Voice ordering, Hinglish mode, group orders, weather/time-of-day suggestions.
+- Voice ordering, group orders, weather/time-of-day suggestions.
 - Preference memory from past orders (G2) and SSE/WebSocket push tracking (G3).
 - Multiple backend microservices, Docker Compose, or extra state-management libraries (Redux/Zustand).
+
+## 7. System Architecture Diagram
+
+```mermaid
+flowchart LR
+  Web["React + Vite + Tailwind (apps/web)"] -->|"REST + Bearer JWT"| API["Express API (apps/api)"]
+  Web -->|"POST /api/chat (SSE)"| Agent["Genie Agent (Vercel AI SDK + Gemini 2.5 Flash)"]
+  Agent -->|"Streamable HTTP + Bearer JWT (/mcp)"| MCP["MCP Server (8 Tools)"]
+  Ext["External MCP Client / Inspector"] -->|"Streamable HTTP + Bearer JWT (/mcp)"| MCP
+  API --> Services["services/commerce.ts + guardrails.ts + simulator.ts"]
+  MCP --> Services
+  Services -->|"Prisma ORM"| DB[("PostgreSQL (Neon)")]
+```
+
+## 8. Data Model (Prisma)
+- **`User`**: `id` (UUID), `email` (unique), `passwordHash`, `name`, `city`, `address`, `diet` (`Diet`), `allergens` (`String[]`), `budget`, `isEvalUser`, `createdAt`.
+- **`Restaurant`**: `id` (`R001`–`R120`), `name`, `city`, `cuisine`, `description` (untrusted), `lat`, `lng`, `rating`, `openHours`, `isOpen`, `priceBand` (`1..3`). Indexed on `[city, cuisine, isOpen]`.
+- **`Dish`**: `id` (`D0001`–`D3000`), `restaurantId` (FK), `name` (non-unique), `vegType` (`VegType`), `jainFriendly`, `spiceLevel` (`0..5`), `allergens` (`String[]`), `price`, `prepMinutes`, `rating`. Indexed on `[restaurantId, vegType, jainFriendly, price]`.
+- **`CartItem`**: `id` (UUID), `userId` (FK), `dishId` (FK), `quantity`, unique `[userId, dishId]`.
+- **`OrderConfirmation`**: `id` (UUID token), `userId` (FK), `cartHash`, `totalAmount`, `requiresHighValueConfirm`, `expiresAt` (+10 min), `usedAt`.
+- **`Order` & `OrderItem`**: `Order` (`id`, `userId`, `restaurantId`, `status` `OrderStatus`, `totalAmount`, `etaMinutes`, `deliveryAddress`, `confirmationId` unique, `statusUpdatedAt`) → `OrderItem[]` (`dishId`, `dishName`, `unitPrice`, `quantity`, cascade delete).
+
+## 9. Architecture Trade-offs
+- **Stateless per-request `/mcp` vs. stateful in-memory MCP sessions:** Each `POST /mcp` creates and disposes a fresh `McpServer` + `StreamableHTTPServerTransport` bound to `req.user`. Trade-off: slight per-request instantiation overhead in exchange for zero cross-user session leakage, zero memory leaks, and effortless horizontal scaling on Render.
+- **Single-service API monolith vs. separate Agent/MCP microservices:** REST routes, `/mcp`, `/api/chat`, and the order simulator run in one Express process (`apps/api`) sharing `services/commerce.ts` and `guardrails.ts`. Trade-off: simpler deployment (1 free Render service) and guaranteed single-source-of-truth guardrails without network hops between MCP and commerce services.
+- **5-second polling on Orders view vs. WebSocket/SSE order push (G3):** Keeps backend stateless and avoids WebSocket connection management on free-tier hosting while still showing simulator transitions (`15s` interval) cleanly.
+- **`npm workspaces` vs. Turborepo:** Zero extra build-orchestration tooling for a 3-package monorepo (`@twiggy/shared`, `@twiggy/api`, `@twiggy/web`).

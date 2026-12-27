@@ -14,7 +14,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for the locked tech stack, dataset inva
    ```
 
 2. **Configure environment variables:**
-   Copy `apps/api/.env.example` to `apps/api/.env` and fill in `DATABASE_URL`, `JWT_SECRET`, and `GEMINI_API_KEY`:
+   - Copy `apps/api/.env.example` to `apps/api/.env` and fill in `DATABASE_URL`, `JWT_SECRET`, and `GEMINI_API_KEY`:
    ```env
    DATABASE_URL=postgresql://...
    JWT_SECRET=your-jwt-secret
@@ -22,6 +22,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for the locked tech stack, dataset inva
    PORT=4000
    CORS_ORIGIN=http://localhost:5173
    ```
+   - Copy `apps/web/.env.example` to `apps/web/.env` (`VITE_API_URL=http://localhost:4000`).
 
 3. **Push Prisma schema & seed the official dataset (`120` restaurants, `3,000` dishes):**
    ```bash
@@ -166,3 +167,36 @@ Run the standalone Hinglish verification suite (`npx tsx evals/run_hinglish_eval
 | 5 | egg fried rice laga do | PASS | 3 | 5922 | 0 |
 
 **Hinglish Eval Passed:** `5/5` (`0` empty responses, `0` constraint violations).
+
+---
+
+## Test Logins & Demo Accounts
+
+The database seeds only the restaurant & dish catalog (`R001`–`R120`, `D0001`–`D3000`) with no hardcoded user passwords. You can create a test account in two ways:
+
+1. **Web UI Signup:** Open `http://localhost:5173`, switch to **Sign up**, and register with any email/password, city, address, diet, allergens, and budget (e.g., `demo@twiggy.local` / `password123`, `Bengaluru`, `veg`, `peanut`).
+2. **Instant API/MCP Eval Token (`POST /api/eval/token`):** Mints an isolated user profile and returns a Bearer JWT usable for both `/api/*` and `/mcp` (see [How to Get a Test Token](#how-to-get-a-test-token)).
+
+---
+
+## Feature Status
+
+| Requirement | Feature | Status | Notes |
+| --- | --- | --- | --- |
+| **M1** | Auth & Dietary Profile (`signup`, `login`, `profile`) | Done | `bcryptjs` + JWT + city/diet/allergen/budget |
+| **M2** | Commerce REST API & Order-Status Simulator | Done | Search, menu, cart, preview/place, 15s status ticks |
+| **M3** | Remote Streamable HTTP MCP Server (`/mcp`) | Done | Exact 8 tools, per-user Bearer JWT, stateless |
+| **M4** | Genie Streaming Agent & React Workspace | Done | SSE streaming, Live Cart, Orders stepper |
+| **M5** | Code-Level Guardrails | Done | Diet, allergen (incl. `egg`), closed restaurant, `confirmationId`, ₹2,000 threshold, address lock |
+| **M6** | Reproducible Eval Suite (`evals/run_evals.ts`) | Done | 40/40 (100.0%) pass, 0 constraint violations |
+| **G1** | Readable Tool-Call Trace in Chat | Done | Collapsible tool pills with args & results |
+| **Bonus** | Hinglish Ordering Mode | Done | Romanized Hindi + English (`5/5` Hinglish eval) |
+| **G2 / G3** | Past-order preference memory / WebSocket push | Not Implemented | Out of scope; Orders view uses 5s polling |
+
+---
+
+## AI Usage Log
+
+- **Runtime Model:** Google `gemini-2.5-flash` via Vercel AI SDK (`ai` + `@ai-sdk/google`), bridging tool calls directly to our own `/mcp` endpoint.
+- **Development Assistance:** Used AI coding assistance for monorepo scaffolding, Prisma schema & idempotent JSON seeding, MCP Streamable HTTP wiring, React/Tailwind UI components, Render/Vercel build troubleshooting (`--include=dev` and `@twiggy/shared` workspace prebuild), and diagnosing the 4 step-cap empty-response cases from the first 40-intent eval run.
+- **Verification:** All code-level guardrails (`guardrails.test.ts`), commerce locks (`commerce.test.ts`), MCP end-to-end flows (`mcp.test.ts`), and 40-intent + 5-Hinglish evaluations were executed and verified against live PostgreSQL and Gemini APIs.
