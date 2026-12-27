@@ -48,7 +48,7 @@ chatRouter.post("/", requireAuth, async (req: Request, res: Response, next) => {
 
   try {
     bridge = await createMcpToolBridge(authHeader);
-    const modelId = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+    const modelId = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
     const googleProvider = createGoogleGenerativeAI({
       apiKey:
         process.env.GEMINI_API_KEY ||
