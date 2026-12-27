@@ -21,6 +21,7 @@ const MCP_INSTRUCTIONS = [
   "ORDERING RULE: Always call preview_order first and obtain explicit user confirmation before calling place_order.",
   "HIGH-VALUE RULE: If preview_order returns requires_high_value_confirm: true (orders over ₹2,000), you MUST explicitly re-confirm with the user and pass high_value_confirmed: true to place_order.",
   "ACCURACY RULE: Never invent dish IDs or restaurant IDs; always look them up via search_restaurants and get_menu.",
+  "LANGUAGE SUPPORT: This server supports both English and Hinglish (Romanized Hindi + English) user requests, mapping diet, spice, allergen, and confirmation intents to the same 8 tools.",
 ].join(" ");
 
 function okResult(payload: unknown): CallToolResult {

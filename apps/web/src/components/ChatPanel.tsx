@@ -9,6 +9,8 @@ const STARTER_PROMPTS = [
   "Order something spicy under ₹300, no peanuts",
   "Get me a light Jain lunch",
   "Something nice",
+  "Kuch teekha ₹300 ke andar, no peanuts",
+  "Halka Jain lunch bhejo",
 ];
 
 function ToolTraceChip({ trace }: { trace: ToolTraceItem }) {
@@ -188,9 +190,14 @@ export function ChatPanel({ onCartUpdated }: { onCartUpdated: () => void }) {
     <div className="flex h-[calc(100vh-8.5rem)] flex-col rounded-2xl border border-stone-200 bg-white shadow-xs">
       <div className="flex items-center justify-between border-b border-stone-200 px-4 py-3">
         <div>
-          <h2 className="text-sm font-semibold text-stone-900">
-            Ask Genie
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold text-stone-900">
+              Ask Genie
+            </h2>
+            <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-medium text-orange-700 border border-orange-200">
+              English • Hinglish
+            </span>
+          </div>
           <p className="text-xs text-stone-500">
             Diet & allergen guardrails enforced on every tool call
           </p>

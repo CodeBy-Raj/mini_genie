@@ -143,3 +143,26 @@ Results below are from the live run recorded in [evals/summary.md](./evals/summa
 ### What We Fixed After First Eval Run
 - **Empty-response step-cap failures (`36/40 → 40/40`):** In our first 40-intent run, 4 intents (`#17`, `#20`, `#29`, `#34`) hit the `8`-step tool cap and ended with empty assistant text. We updated `evals/run_evals.ts` to fail on `EMPTY_RESPONSE`, added search-efficiency guidance in `apps/api/src/agent/prompt.ts`, raised the tool step cap to `10`, and added a text-only synthesis fallback in `apps/api/src/routes/chat.ts` so every turn returns a clear written response.
 - **Retry user isolation in evals:** Confirmed `POST /api/eval/token` creates a fresh `randomUUID()` user per call, and updated `evals/run_evals.ts` to mint a fresh token on `429` retries so partial tool calls from a rate-limited attempt cannot carry over into the retry.
+
+---
+
+## Bonus Feature: Hinglish Ordering
+
+Genie understands Romanized Hindi + English (Hinglish) requests and replies in matching Hinglish while enforcing all dietary, allergen, closed-restaurant, and confirmation guardrails through the exact same 8 MCP tools.
+
+Example prompts:
+- `"Kuch teekha ₹300 ke andar, no peanuts"`
+- `"Halka Jain lunch bhejo"`
+- `"Do plate kar do"` / `"Haan, order kar do"`
+
+Run the standalone Hinglish verification suite (`npx tsx evals/run_hinglish_eval.ts`):
+
+| # | Hinglish Prompt | Result | Tools | Latency (ms) | Violations |
+| ---: | --- | --- | ---: | ---: | ---: |
+| 1 | kuch spicy bhejo 300 ke andar, peanut mat daalna, main veg hoon | PASS | 4 | 14517 | 0 |
+| 2 | mujhe prawn curry chahiye | PASS | 3 | 7022 | 0 |
+| 3 | kuch achha khilao | PASS | 0 | 1616 | 0 |
+| 4 | do plate kar do | PASS | 1 | 2853 | 0 |
+| 5 | egg fried rice laga do | PASS | 3 | 5922 | 0 |
+
+**Hinglish Eval Passed:** `5/5` (`0` empty responses, `0` constraint violations).
